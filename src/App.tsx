@@ -4,18 +4,25 @@ import { Sidebar } from './components/Sidebar';
 import { Chart } from './components/Chart';
 import { NewsPanel } from './components/NewsPanel';
 import { Settings } from './components/Settings';
+import { StrategyBuilder } from './components/StrategyBuilder';
+import { AILearningPanel } from './components/AILearningPanel';
 import { useWebSocket } from './hooks/useWebSocket';
 import { useTradingStore } from './store';
 import type { Interval } from './types';
+import type { TradingStrategy } from './types/strategy';
 import './styles/global.css';
 
 function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [aiPanelOpen, setAiPanelOpen] = useState(false);
   const {
     selectedSymbol,
     setSelectedSymbol,
     updateSetting,
     connected,
+    strategyBuilderOpen,
+    setStrategyBuilderOpen,
+    addStrategy,
   } = useTradingStore();
 
   // Connect to WebSocket
@@ -49,8 +56,18 @@ function App() {
   }, [updateSetting]);
 
   const handleReconnect = useCallback(() => {
-    // Trigger reconnection by updating state
     window.location.reload();
+  }, []);
+
+  const handleSaveStrategy = useCallback((strategy: TradingStrategy) => {
+    addStrategy(strategy);
+    setStrategyBuilderOpen(false);
+    console.log('[App] Strategy saved:', strategy.name);
+  }, [addStrategy, setStrategyBuilderOpen]);
+
+  const handleTestStrategy = useCallback((strategy: TradingStrategy) => {
+    console.log('[App] Running backtest for:', strategy.name);
+    // In production, this would call the Python API
   }, []);
 
   return (
@@ -65,6 +82,22 @@ function App() {
           </div>
           
           <div className="top-bar-actions">
+            <button 
+              className="strategy-btn"
+              onClick={() => setStrategyBuilderOpen(true)}
+              title="Strategy Builder"
+            >
+              🧪 Build Strategy
+            </button>
+            
+            <button 
+              className="ai-btn"
+              onClick={() => setAiPanelOpen(true)}
+              title="AI Trading Intelligence"
+            >
+              🤖 AI Advisor
+            </button>
+            
             <div className={`connection-indicator ${connected ? 'connected' : ''}`}>
               <span className="dot" />
               <span>{connected ? 'Live Data' : 'Offline'}</span>
@@ -99,6 +132,18 @@ function App() {
       <Settings 
         isOpen={settingsOpen}
         onClose={() => setSettingsOpen(false)}
+      />
+
+      <StrategyBuilder
+        isOpen={strategyBuilderOpen}
+        onClose={() => setStrategyBuilderOpen(false)}
+        onSave={handleSaveStrategy}
+        onTest={handleTestStrategy}
+      />
+
+      <AILearningPanel
+        isOpen={aiPanelOpen}
+        onClose={() => setAiPanelOpen(false)}
       />
     </div>
   );

@@ -1,6 +1,6 @@
 """
 AI Trading Desktop - Python Sidecar
-Handles real-time market data, pattern detection, sentiment analysis, and AI indicators.
+Handles real-time market data, pattern detection, sentiment analysis, AI indicators, and trading strategies.
 """
 
 import asyncio
@@ -20,6 +20,18 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
+
+# Import strategy engine
+from strategy_engine import (
+    StrategyManager, BacktestEngine, AILearningInsight,
+    IndicatorCalculator, StrategySignal
+)
+
+# Import adaptive AI system
+from ai_adapter import (
+    AdaptiveTradingSystem, AdaptiveStrategyAdvisor, PatternLearner,
+    GeneticOptimizer, QLearningAgent, StrategyAdvice
+)
 
 # Load environment variables
 load_dotenv()
@@ -995,6 +1007,338 @@ async def background_tasks():
         except Exception as e:
             logger.error(f"Background task error: {e}")
             await asyncio.sleep(10)
+
+# Initialize strategy manager
+strategy_manager = StrategyManager()
+
+# ============================================================================
+# Strategy Management Endpoints
+# ============================================================================
+
+@app.get("/strategies")
+async def get_strategies():
+    """Get all saved strategies."""
+    return {"strategies": list(strategy_manager.strategies.values())}
+
+@app.get("/strategies/{strategy_id}")
+async def get_strategy(strategy_id: str):
+    """Get a specific strategy."""
+    strategy = strategy_manager.get_strategy(strategy_id)
+    if not strategy:
+        raise HTTPException(status_code=404, detail="Strategy not found")
+    return strategy
+
+@app.post("/strategies")
+async def create_strategy(strategy: dict):
+    """Create a new strategy."""
+    strategy_id = strategy_manager.add_strategy(strategy)
+    return {"id": strategy_id, "message": "Strategy created"}
+
+@app.put("/strategies/{strategy_id}")
+async def update_strategy(strategy_id: str, strategy: dict):
+    """Update an existing strategy."""
+    strategy['id'] = strategy_id
+    if strategy_manager.update_strategy(strategy):
+        return {"message": "Strategy updated"}
+    raise HTTPException(status_code=404, detail="Strategy not found")
+
+@app.delete("/strategies/{strategy_id}")
+async def delete_strategy(strategy_id: str):
+    """Delete a strategy."""
+    if strategy_manager.remove_strategy(strategy_id):
+        return {"message": "Strategy deleted"}
+    raise HTTPException(status_code=404, detail="Strategy not found")
+
+@app.post("/strategies/{strategy_id}/backtest")
+async def backtest_strategy(strategy_id: str, symbol: str, interval: str = "1", limit: int = 500):
+    """Run backtest for a strategy."""
+    # Get historical data
+    bars = await market_provider.get_historical_bars(symbol, interval, limit)
+    if not bars:
+        raise HTTPException(status_code=400, detail="Could not fetch data")
+    
+    # Convert to DataFrame
+    df = pd.DataFrame([asdict(b) for b in bars])
+    df['symbol'] = symbol
+    
+    # Run backtest
+    result = strategy_manager.backtest_strategy(strategy_id, df)
+    if not result:
+        raise HTTPException(status_code=404, detail="Strategy not found")
+    
+    return asdict(result)
+
+@app.post("/strategies/{strategy_id}/signals")
+async def get_signals(strategy_id: str, symbol: str, interval: str = "1", limit: int = 100):
+    """Get current trading signals for a strategy."""
+    strategy = strategy_manager.get_strategy(strategy_id)
+    if not strategy:
+        raise HTTPException(status_code=404, detail="Strategy not found")
+    
+    # Get recent data
+    bars = await market_provider.get_historical_bars(symbol, interval, limit)
+    if not bars:
+        raise HTTPException(status_code=400, detail="Could not fetch data")
+    
+    # Convert to DataFrame
+    df = pd.DataFrame([asdict(b) for b in bars])
+    df['symbol'] = symbol
+    
+    # Get signals
+    signals = strategy_manager.run_live_signals(strategy, df)
+    return {"signals": [asdict(s) for s in signals]}
+
+@app.get("/strategies/{strategy_id}/insights")
+async def get_strategy_insights(strategy_id: str, symbol: str, interval: str = "1", limit: int = 500):
+    """Get AI-generated insights for a strategy."""
+    # Get historical data
+    bars = await market_provider.get_historical_bars(symbol, interval, limit)
+    if not bars:
+        raise HTTPException(status_code=400, detail="Could not fetch data")
+    
+    # Convert to DataFrame
+    df = pd.DataFrame([asdict(b) for b in bars])
+    df['symbol'] = symbol
+    
+    # Get insights
+    insights = strategy_manager.get_ai_insights(strategy_id, df)
+    return {"insights": [asdict(i) for i in insights]}
+
+@app.get("/market/regime")
+async def get_market_regime(symbol: str, interval: str = "1", limit: int = 200):
+    """Get current market regime analysis."""
+    bars = await market_provider.get_historical_bars(symbol, interval, limit)
+    if not bars:
+        raise HTTPException(status_code=400, detail="Could not fetch data")
+    
+    df = pd.DataFrame([asdict(b) for b in bars])
+    df['symbol'] = symbol
+    
+    regime_info = strategy_manager.get_market_regime(df)
+    return regime_info
+
+@app.get("/indicators/calculate")
+async def calculate_indicators(
+    symbol: str, 
+    indicator_type: str = "sma",
+    period: int = 14,
+    interval: str = "1",
+    limit: int = 200
+):
+    """Calculate a specific indicator on demand."""
+    bars = await market_provider.get_historical_bars(symbol, interval, limit)
+    if not bars:
+        raise HTTPException(status_code=400, detail="Could not fetch data")
+    
+    df = pd.DataFrame([asdict(b) for b in bars])
+    df['symbol'] = symbol
+    
+    # Calculate indicator
+    calculator = IndicatorCalculator()
+    config = {
+        'indicators': [{
+            'id': 'custom',
+            'type': indicator_type,
+            'params': {'period': period},
+            'source': 'close'
+        }]
+    }
+    
+    indicators = calculator.calculate_all(df, config)
+    result = []
+    
+    if 'custom' in indicators:
+        for i, val in enumerate(indicators['custom']):
+            if pd.notna(val):
+                result.append({
+                    'time': int(df['time'].iloc[i]),
+                    'value': float(val)
+                })
+    
+    return {
+        'indicator': indicator_type,
+        'period': period,
+        'data': result[-100:]  # Last 100 values
+    }
+
+# ============================================================================
+# Adaptive AI Trading Endpoints
+# ============================================================================
+
+# Initialize adaptive trading system
+adaptive_system = AdaptiveTradingSystem()
+
+@app.post("/ai/learn")
+async def learn_from_trade(trade_data: dict):
+    """Submit a completed trade for the AI to learn from."""
+    try:
+        adaptive_system.learn_from_trade(trade_data)
+        return {"message": "Trade data recorded for learning"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/ai/optimize/{strategy_id}")
+async def optimize_strategy(strategy_id: str, symbol: str, interval: str = "1"):
+    """Run genetic optimization on a strategy."""
+    strategy = strategy_manager.get_strategy(strategy_id)
+    if not strategy:
+        raise HTTPException(status_code=404, detail="Strategy not found")
+    
+    # Set strategy for optimization
+    adaptive_system.set_strategy(strategy)
+    
+    # Get historical data
+    bars = await market_provider.get_historical_bars(symbol, interval, 500)
+    if not bars:
+        raise HTTPException(status_code=400, detail="Could not fetch data")
+    
+    df = pd.DataFrame([asdict(b) for b in bars])
+    df['symbol'] = symbol
+    
+    # Define fitness function (Sharpe ratio from backtest)
+    def fitness_fn(params):
+        # Clone strategy with new parameters
+        test_strategy = copy.deepcopy(strategy)
+        
+        # Apply optimized parameters
+        for ind in test_strategy.get('indicators', []):
+            ind_id = ind['id']
+            if f'{ind_id}_period' in params:
+                ind['params']['period'] = int(params[f'{ind_id}_period'])
+        
+        if 'stop_atr_mult' in params:
+            test_strategy['stopLoss']['value'] = params['stop_atr_mult']
+        if 'risk_reward' in params:
+            test_strategy['takeProfit']['riskRewardRatio'] = params['risk_reward']
+        
+        # Run quick backtest
+        result = strategy_manager.backtest_strategy(strategy_id, df)
+        if not result:
+            return -1
+        
+        # Use Sharpe ratio as fitness
+        return result.sharpe_ratio if result.sharpe_ratio > 0 else -1
+    
+    # Run optimization
+    optimized_params = adaptive_system.optimize_strategy(fitness_fn)
+    
+    return {
+        "strategy_id": strategy_id,
+        "optimized_parameters": optimized_params,
+        "message": "Optimization complete"
+    }
+
+@app.get("/ai/advice/{strategy_id}")
+async def get_strategy_advice(strategy_id: str, symbol: str, interval: str = "1"):
+    """Get AI-generated advice for improving a strategy."""
+    strategy = strategy_manager.get_strategy(strategy_id)
+    if not strategy:
+        raise HTTPException(status_code=404, detail="Strategy not found")
+    
+    # Get historical data
+    bars = await market_provider.get_historical_bars(symbol, interval, 500)
+    if not bars:
+        raise HTTPException(status_code=400, detail="Could not fetch data")
+    
+    df = pd.DataFrame([asdict(b) for b in bars])
+    df['symbol'] = symbol
+    
+    # Run backtest
+    result = strategy_manager.backtest_strategy(strategy_id, df)
+    if not result:
+        raise HTTPException(status_code=400, detail="Could not run backtest")
+    
+    backtest_dict = asdict(result)
+    advice = adaptive_system.get_advice(backtest_dict)
+    
+    return {
+        "strategy_id": strategy_id,
+        "advice": [
+            {
+                "id": a.id,
+                "type": a.type,
+                "priority": a.priority,
+                "title": a.title,
+                "description": a.description,
+                "current_value": a.current_value,
+                "suggested_value": a.suggested_value,
+                "confidence": a.confidence,
+                "reasoning": a.reasoning,
+                "expected_impact": a.expected_impact
+            }
+            for a in advice
+        ]
+    }
+
+@app.get("/ai/signal")
+async def get_trading_signal(symbol: str, interval: str = "1", limit: int = 100):
+    """Get current trading signal based on learned patterns."""
+    bars = await market_provider.get_historical_bars(symbol, interval, limit)
+    if not bars:
+        raise HTTPException(status_code=400, detail="Could not fetch data")
+    
+    df = pd.DataFrame([asdict(b) for b in bars])
+    df['symbol'] = symbol
+    
+    signal = adaptive_system.get_trading_signal(df)
+    
+    return signal
+
+@app.get("/ai/patterns")
+async def get_learned_patterns():
+    """Get all patterns learned by the AI."""
+    patterns = adaptive_system.advisor.pattern_learner.patterns
+    
+    return {
+        "patterns": [
+            {
+                "id": pid,
+                "name": p.name,
+                "category": p.category,
+                "success_rate": p.success_rate,
+                "avg_return": p.avg_return,
+                "sample_count": p.sample_count,
+                "last_updated": p.last_updated
+            }
+            for pid, p in patterns.items()
+        ]
+    }
+
+@app.get("/ai/market-state")
+async def get_market_state(symbol: str, interval: str = "1"):
+    """Get current market regime analysis."""
+    bars = await market_provider.get_historical_bars(symbol, interval, 200)
+    if not bars:
+        raise HTTPException(status_code=400, detail="Could not fetch data")
+    
+    df = pd.DataFrame([asdict(b) for b in bars])
+    df['symbol'] = symbol
+    
+    state = adaptive_system.advisor.get_market_state(df)
+    
+    return {
+        "regime": state.regime,
+        "trend_strength": state.trend_strength,
+        "volatility": state.volatility,
+        "volume_profile": state.volume_profile,
+        "momentum": state.momentum,
+        "sentiment": state.sentiment
+    }
+
+@app.get("/ai/export")
+async def export_ai_knowledge():
+    """Export learned AI knowledge for persistence."""
+    knowledge = adaptive_system.export_knowledge()
+    return knowledge
+
+@app.post("/ai/import")
+async def import_ai_knowledge(knowledge: dict):
+    """Import previously learned AI knowledge."""
+    try:
+        adaptive_system.import_knowledge(knowledge)
+        return {"message": "Knowledge imported successfully"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 # Start background tasks
 @app.on_event("startup")

@@ -8,6 +8,20 @@ import type {
   BarData,
   FibonacciLevels 
 } from '../types';
+import type { TradingStrategy } from '../types/strategy';
+
+interface StrategyAdvice {
+  id: string;
+  type: string;
+  priority: string;
+  title: string;
+  description: string;
+  current_value: any;
+  suggested_value: any;
+  confidence: number;
+  reasoning: string;
+  expected_impact: string;
+}
 
 interface TradingState {
   // App state
@@ -64,6 +78,27 @@ interface TradingState {
   setSidebarCollapsed: (collapsed: boolean) => void;
   newsPanelOpen: boolean;
   setNewsPanelOpen: (open: boolean) => void;
+  
+  // Strategy Builder
+  strategyBuilderOpen: boolean;
+  setStrategyBuilderOpen: (open: boolean) => void;
+  activeStrategies: TradingStrategy[];
+  addStrategy: (strategy: TradingStrategy) => void;
+  removeStrategy: (strategyId: string) => void;
+  activeStrategyId: string | null;
+  setActiveStrategyId: (id: string | null) => void;
+  
+  // Backtest results
+  backtestResults: Record<string, any>;
+  setBacktestResult: (strategyId: string, result: any) => void;
+  
+  // AI Insights
+  aiInsights: StrategyAdvice[];
+  setAiInsights: (insights: StrategyAdvice[]) => void;
+  
+  // Trading signals
+  activeSignals: any[];
+  setActiveSignals: (signals: any[]) => void;
 }
 
 export const useTradingStore = create<TradingState>((set) => ({
@@ -169,4 +204,31 @@ export const useTradingStore = create<TradingState>((set) => ({
   setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
   newsPanelOpen: true,
   setNewsPanelOpen: (newsPanelOpen) => set({ newsPanelOpen }),
+  
+  // Strategy Builder
+  strategyBuilderOpen: false,
+  setStrategyBuilderOpen: (strategyBuilderOpen) => set({ strategyBuilderOpen }),
+  activeStrategies: [],
+  addStrategy: (strategy) => set((state) => ({
+    activeStrategies: [...state.activeStrategies.filter(s => s.id !== strategy.id), strategy]
+  })),
+  removeStrategy: (strategyId) => set((state) => ({
+    activeStrategies: state.activeStrategies.filter(s => s.id !== strategyId)
+  })),
+  activeStrategyId: null,
+  setActiveStrategyId: (activeStrategyId) => set({ activeStrategyId }),
+  
+  // Backtest results
+  backtestResults: {},
+  setBacktestResult: (strategyId, result) => set((state) => ({
+    backtestResults: { ...state.backtestResults, [strategyId]: result }
+  })),
+  
+  // AI Insights
+  aiInsights: [],
+  setAiInsights: (aiInsights) => set({ aiInsights }),
+  
+  // Trading signals
+  activeSignals: [],
+  setActiveSignals: (activeSignals) => set({ activeSignals }),
 }));
