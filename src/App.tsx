@@ -6,6 +6,7 @@ import { NewsPanel } from './components/NewsPanel';
 import { Settings } from './components/Settings';
 import { StrategyBuilder } from './components/StrategyBuilder';
 import { AILearningPanel } from './components/AILearningPanel';
+import { TradingCompanyPanel } from './components/TradingCompanyPanel';
 import { useWebSocket } from './hooks/useWebSocket';
 import { useTradingStore } from './store';
 import type { Interval } from './types';
@@ -15,6 +16,7 @@ import './styles/global.css';
 function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
+  const [companyPanelOpen, setCompanyPanelOpen] = useState(false);
   const {
     selectedSymbol,
     setSelectedSymbol,
@@ -98,6 +100,14 @@ function App() {
               🤖 AI Advisor
             </button>
             
+            <button 
+              className="company-btn"
+              onClick={() => setCompanyPanelOpen(true)}
+              title="Trading Company"
+            >
+              🏢 Company
+            </button>
+            
             <div className={`connection-indicator ${connected ? 'connected' : ''}`}>
               <span className="dot" />
               <span>{connected ? 'Live Data' : 'Offline'}</span>
@@ -144,6 +154,11 @@ function App() {
       <AILearningPanel
         isOpen={aiPanelOpen}
         onClose={() => setAiPanelOpen(false)}
+      />
+
+      <TradingCompanyPanel
+        isOpen={companyPanelOpen}
+        onClose={() => setCompanyPanelOpen(false)}
       />
     </div>
   );
